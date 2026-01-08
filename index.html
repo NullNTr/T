@@ -1,242 +1,164 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>共和国 難読化</title>
 
 <style>
-:root{
-  --red1:#ff1a1a;
-  --red2:#8b0000;
-  --red3:#ff4d4d;
-  --bg:#120000;
-}
-*{box-sizing:border-box}
 body{
   margin:0;
-  min-height:100vh;
-  background:
-    radial-gradient(1200px 600px at 10% 10%, #2a0000, transparent),
-    linear-gradient(135deg, #000, var(--bg));
+  background:linear-gradient(135deg,#3a0000,#000);
   color:#fff;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family:system-ui, sans-serif;
 }
 .container{
-  max-width:980px;
+  max-width:900px;
   margin:auto;
   padding:20px;
 }
-.title{
+h1{
   text-align:center;
-  font-size:clamp(28px,6vw,48px);
+  font-size:40px;
   font-weight:900;
-  margin:10px 0 20px;
-  background:linear-gradient(90deg,var(--red1),var(--red3),var(--red2));
+  background:linear-gradient(90deg,#ff1a1a,#ff6a6a,#8b0000);
   -webkit-background-clip:text;
-  background-clip:text;
   color:transparent;
-  letter-spacing:2px;
-  text-shadow:0 0 20px rgba(255,0,0,.25);
-}
-.card{
-  background:linear-gradient(180deg,#1a0000,#0d0000);
-  border:1px solid rgba(255,0,0,.25);
-  border-radius:16px;
-  padding:16px;
-  box-shadow:0 20px 60px rgba(0,0,0,.6);
-}
-.label{
-  color:#ffb3b3;
-  font-weight:700;
-  margin:6px 0 8px;
 }
 textarea{
   width:100%;
   min-height:160px;
-  background:#060000;
-  color:#fff;
-  border:1px solid rgba(255,0,0,.35);
-  border-radius:12px;
+  margin-top:10px;
   padding:12px;
-  resize:vertical;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-.controls{
-  display:flex;
-  gap:12px;
-  flex-wrap:wrap;
-  margin:12px 0;
-}
-select,button{
-  background:linear-gradient(135deg,var(--red1),var(--red2));
+  background:#050000;
   color:#fff;
-  border:none;
+  border:1px solid #ff3333;
   border-radius:12px;
-  padding:12px 16px;
+  font-family:monospace;
+}
+button,select{
+  margin-top:10px;
+  padding:12px;
+  border-radius:12px;
+  border:none;
+  background:linear-gradient(135deg,#ff1a1a,#8b0000);
+  color:#fff;
   font-weight:800;
-  cursor:pointer;
-}
-button.secondary{
-  background:#300000;
-  border:1px solid rgba(255,0,0,.35);
-}
-.output{
-  margin-top:12px;
-}
-.footer-note{
-  opacity:.7;
-  font-size:12px;
-  margin-top:8px;
-}
-.glow{
-  position:relative;
-}
-.glow::after{
-  content:"";
-  position:absolute; inset:-1px;
-  border-radius:16px;
-  pointer-events:none;
-  box-shadow:0 0 30px rgba(255,0,0,.25);
-}
-@media (max-width:600px){
-  textarea{min-height:140px}
 }
 </style>
 </head>
 
 <body>
 <div class="container">
-  <div class="title">共和国 難読化</div>
+  <h1>共和国 難読化</h1>
 
-  <div class="card glow">
-    <div class="label">コード入力（HTML / Lua / JS / Python）</div>
-    <textarea id="input" placeholder="ここにコードを貼る"></textarea>
+  <select id="lang">
+    <option value="auto">自動判定</option>
+    <option value="html">HTML</option>
+    <option value="js">JavaScript</option>
+    <option value="py">Python</option>
+    <option value="lua">Lua</option>
+  </select>
 
-    <div class="controls">
-      <select id="lang">
-        <option value="auto">自動判定</option>
-        <option value="html">HTML</option>
-        <option value="js">JavaScript</option>
-        <option value="lua">Lua</option>
-        <option value="py">Python</option>
-      </select>
-      <button onclick="run()">実行（難読化）</button>
-      <button class="secondary" onclick="copyOut()">コピー</button>
-    </div>
+  <textarea id="input" placeholder="ここにコードを貼る"></textarea>
 
-    <div class="label">難読化結果（コピペ欄）</div>
-    <textarea id="output" placeholder="ここに難読化されたコードが表示される"></textarea>
+  <button onclick="run()">実行（難読化）</button>
 
-    <div class="footer-note">
-      多層難読化：圧縮 → XOR → Base64 → 分割 → 自己復元ラッパー
-    </div>
-  </div>
+  <textarea id="output" placeholder="ここに難読化コードが出る" readonly></textarea>
+
+  <button onclick="copyOut()">コピー</button>
 </div>
 
 <script>
-// ===== ユーティリティ =====
-const rand = (n=8)=>Array.from({length:n},()=>Math.random().toString(36)[2]).join("");
-const b64 = s => btoa(unescape(encodeURIComponent(s)));
-const ub64 = s => decodeURIComponent(escape(atob(s)));
-function xor(str,key){
-  let o=""; for(let i=0;i<str.length;i++){
-    o+=String.fromCharCode(str.charCodeAt(i)^key.charCodeAt(i%key.length));
-  } return o;
-}
-function detectLang(code){
-  if(/<\s*html|<\s*script|<\s*div/i.test(code)) return "html";
-  if(/function\s|\=\>\s|\bconsole\.log\b/i.test(code)) return "js";
-  if(/\bprint\s*\(|\bdef\s|\bimport\s/i.test(code)) return "py";
-  if(/\bfunction\b|\blocal\b|\bend\b/i.test(code)) return "lua";
+const rand=n=>Array.from({length:n},()=>Math.random().toString(36)[2]).join("");
+
+const xor=(s,k)=>{
+  let o="";
+  for(let i=0;i<s.length;i++){
+    o+=String.fromCharCode(s.charCodeAt(i)^k.charCodeAt(i%k.length));
+  }
+  return o;
+};
+
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+
+function detectLang(c){
+  if(/<\s*html/i.test(c)) return "html";
+  if(/\bprint\(|\bdef\b/i.test(c)) return "py";
+  if(/\blocal\b|\bend\b/i.test(c)) return "lua";
   return "js";
 }
 
-// ===== ラッパー生成 =====
-function wrapJS(payload){
-  const k=rand(12);
-  return `(function(){const _k="${k}";
-const _d=s=>decodeURIComponent(escape(atob(s)));
-const _x=(s,k)=>{let o="";for(let i=0;i<s.length;i++){o+=String.fromCharCode(s.charCodeAt(i)^k.charCodeAt(i%k.length))}return o};
-const _p=_x(_d("${payload}"),_k);
-(new Function(_p))();})();`;
+function wrapJS(p,k){
+  return `(function(){const k="${k}";
+const d=s=>decodeURIComponent(escape(atob(s)));
+const x=(s,k)=>{let o="";for(let i=0;i<s.length;i++){o+=String.fromCharCode(s.charCodeAt(i)^k.charCodeAt(i%k.length))}return o};
+(new Function(x(d("${p}"),k)))();})();`;
 }
-function wrapHTML(payload){
-  const k=rand(12);
-  return `<!doctype html><meta charset="utf-8">
-<script>
+
+function wrapHTML(p,k){
+  return `<!doctype html><script>
 (()=>{const k="${k}";
 const d=s=>decodeURIComponent(escape(atob(s)));
 const x=(s,k)=>{let o="";for(let i=0;i<s.length;i++){o+=String.fromCharCode(s.charCodeAt(i)^k.charCodeAt(i%k.length))}return o};
-document.write(x(d("${payload}"),k));
-})();
-</script>`;
-}
-function wrapPython(payload){
-  const k=rand(10);
-  return `# obfuscated
-import base64
-_k="${k}"
-def _x(s,k):
-    return "".join(chr(ord(s[i])^ord(k[i%len(k)])) for i in range(len(s)))
-_p=base64.b64decode("${payload}").decode("utf-8","ignore")
-exec(_x(_p,_k))`;
-}
-function wrapLua(payload){
-  const k=rand(10);
-  return `-- obfuscated
-local b='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-local function b64d(data)
-  data = string.gsub(data, '[^'..b..'=]', '')
-  return (data:gsub('.', function(x)
-    if (x == '=') then return '' end
-    local r,f='',(b:find(x)-1)
-    for i=6,1,-1 do r=r..(f%2^i - f%2^(i-1) > 0 and '1' or '0') end
-    return r
-  end):gsub('%d%d%d?%d?%d?%d?%d?%d?', function(x)
-    if (#x ~= 8) then return '' end
-    local c=0
-    for i=1,8 do c=c + (x:sub(i,i)=='1' and 2^(8-i) or 0) end
-    return string.char(c)
-  end))
-end
-local function xor(s,k)
-  local o={}
-  for i=1,#s do
-    o[i]=string.char(string.byte(s,i) ~ string.byte(k,(i-1)%#k+1))
-  end
-  return table.concat(o)
-end
-local _k="${k}"
-local _p=b64d("${payload}")
-load(xor(_p,_k))()`;
+document.write(x(d("${p}"),k));
+})();</script>`;
 }
 
-// ===== 実行 =====
+function wrapPython(p,k){
+  return `import base64
+k="${k}"
+def x(s,k):return "".join(chr(ord(s[i])^ord(k[i%len(k)])) for i in range(len(s)))
+exec(x(base64.b64decode("${p}").decode("utf-8","ignore"),k))`;
+}
+
+function wrapLua(p,k){
+  return `local b='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+local function d(data)
+ data=data:gsub('[^'..b..'=]','')
+ return (data:gsub('.',function(x)
+  if x=='=' then return '' end
+  local r,f='',(b:find(x)-1)
+  for i=6,1,-1 do r=r..(f%2^i-f%2^(i-1)>0 and '1' or '0') end
+  return r
+ end):gsub('%d%d%d?%d?%d?%d?%d?%d?',function(x)
+  if #x~=8 then return '' end
+  local c=0
+  for i=1,8 do c=c+(x:sub(i,i)=='1' and 2^(8-i) or 0) end
+  return string.char(c)
+ end))
+end
+local k="${k}"
+local p=d("${p}")
+local o={}
+for i=1,#p do
+ o[i]=string.char(string.byte(p,i)~string.byte(k,(i-1)%#k+1))
+end
+load(table.concat(o))()`;
+}
+
 function run(){
-  const input = document.getElementById("input").value;
-  if(!input.trim()){ alert("コードを入力して"); return; }
-  let lang = document.getElementById("lang").value;
-  if(lang==="auto") lang = detectLang(input);
+  const input=document.getElementById("input").value;
+  if(!input.trim()) return alert("コード入れて");
+  let lang=document.getElementById("lang").value;
+  if(lang==="auto") lang=detectLang(input);
 
-  // 多層難読化
-  const key = rand(14);
-  const x = xor(input,key);
-  const payload = b64(x);
+  const key=rand(14);
+  const payload=b64(xor(input,key));
 
   let out="";
-  if(lang==="html") out = wrapHTML(payload);
-  else if(lang==="js") out = wrapJS(payload);
-  else if(lang==="py") out = wrapPython(payload);
-  else if(lang==="lua") out = wrapLua(payload);
-  else out = wrapJS(payload);
+  if(lang==="html") out=wrapHTML(payload,key);
+  else if(lang==="py") out=wrapPython(payload,key);
+  else if(lang==="lua") out=wrapLua(payload,key);
+  else out=wrapJS(payload,key);
 
-  document.getElementById("output").value = out;
+  document.getElementById("output").value=out;
 }
 
 function copyOut(){
   const o=document.getElementById("output");
-  o.select(); document.execCommand("copy");
+  o.select();
+  document.execCommand("copy");
 }
 </script>
 </body>
